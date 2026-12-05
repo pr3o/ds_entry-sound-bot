@@ -1,0 +1,32 @@
+# Unità systemd per tenere il bot sempre attivo su una VPS Linux.
+#
+# 1. Copia questo file in /etc/systemd/system/entry-sound-bot.service
+# 2. Modifica User, Group e WorkingDirectory in base alla tua installazione.
+# 3. sudo systemctl daemon-reload
+# 4. sudo systemctl enable --now entry-sound-bot
+# 5. Log: journalctl -u entry-sound-bot -f
+
+[Unit]
+Description=Discord Entry Sound Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=discordbot
+Group=discordbot
+WorkingDirectory=/opt/entry-sound-bot
+ExecStart=/usr/bin/node src/start.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+Environment=NODE_ENV=production
+
+# Hardening di base
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/entry-sound-bot/data /opt/entry-sound-bot/sounds
+
+[Install]
+WantedBy=multi-user.target
