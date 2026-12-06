@@ -4,7 +4,7 @@
   "private": true,
   "description": "Bot Discord che riproduce un suono personalizzato quando un utente entra in un canale vocale.",
   "type": "module",
-  "main": "src/index.js",
+  "main": "index.js",
   "engines": {
     "node": ">=22.12.0"
   },

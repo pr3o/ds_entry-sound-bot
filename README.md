@@ -130,6 +130,9 @@ Tutte le variabili sono opzionali tranne token e Client ID.
 ## Struttura del progetto
 
 ```text
+index.js              entry point per Discloud e hosting che cercano index.js
+discloud.config       configurazione dell'app su Discloud
+.discloudignore       file esclusi dal deploy Discloud
 src/
   start.js            avvio: registra i comandi se necessario, poi avvia il bot
   index.js            eventi Discord, ingresso in vocale
@@ -228,6 +231,56 @@ Se usi **bot-hosting.net**:
 5. avvia e prova `/sound test`.
 
 Il piano free da 256 MB è al limite ed è pensato per le prove; per un uso continuativo meglio **512 MB o 1 GB** (circa €2 al mese). Il fatto che il loro hosting dichiari FFmpeg non supportato non è più un problema: questa versione non usa FFmpeg.
+
+### Discloud
+
+Il progetto include già `discloud.config`, quindi puoi deployarlo senza configurare il runtime a mano.
+
+Piani utili:
+
+| Piano | RAM | Prezzo indicativo | Note |
+| --- | --- | --- | --- |
+| Free | 100 MB | €0 | Troppo stretto per questo bot, niente console/GitHub/auto-restart. |
+| Gold | 1 GB | ~€2/mese | Sufficiente; senza auto-restart automatico. |
+| Platinum | 2 GB | ~€3/mese | Consigliato: include `AUTORESTART`. |
+
+`discloud.config` già presente:
+
+```ini
+NAME=entry-sound-bot
+TYPE=bot
+MAIN=index.js
+RAM=512
+VERSION=latest
+START=node index.js
+```
+
+#### Deploy da GitHub (consigliato)
+
+1. Nel dashboard Discloud: **Settings → GitHub integration** → autorizza GitHub e seleziona il repository `pr3o/ds_entry-sound-bot`.
+2. **Applications → + Upload → GitHub**.
+3. Scegli repository `pr3o/ds_entry-sound-bot` e branch `main`.
+4. Inserisci le variabili `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `GUILD_ID`.
+5. Clicca **Continue**: Discloud legge `discloud.config`, installa le dipendenze e avvia `node index.js`.
+6. I push successivi su `main` causano un redeploy automatico.
+
+#### Deploy da ZIP
+
+1. Crea uno ZIP con i file **alla radice** (non la cartella che li contiene).
+2. **Applications → + Upload → Upload ZIP**.
+3. Inserisci le variabili richieste e carica.
+4. Il bot parte automaticamente.
+
+Il file `.discloudignore` esclude già `node_modules`, `.git`, `.env`, `data` e `package-lock.json`.
+
+#### Note su Discloud
+
+- Le variabili vanno messe nel dashboard (App → Variables), non in un `.env` committato.
+- I comandi slash vengono registrati automaticamente al primo avvio.
+- Controlla i log: se il processo viene terminato senza errori, probabilmente la RAM è troppo bassa.
+- Con il piano Free non hai console né file manager: per diagnosticare problemi serve almeno Gold.
+- Fai un backup di `data/db.json` prima di un aggiornamento importante.
+- Discloud ospita anche Lavalink e bot musicali, quindi l'UDP vocale dovrebbe essere permesso; verifica comunque con `/sound test`.
 
 ### Provider consigliati (prezzi indicativi, dicembre 2026)
 
