@@ -1,0 +1,55 @@
+name: Redeploy su Bot-Hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sincronizza il deployment
+        env:
+          BH_API_KEY: ${{ secrets.BOT_HOSTING_API_KEY }}
+          BH_DEPLOYMENT_ID: ${{ secrets.BOT_HOSTING_DEPLOYMENT_ID }}
+          BH_DEPLOYMENT_NAME: ${{ secrets.BOT_HOSTING_DEPLOYMENT_NAME || 'entry-sound-bot' }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${BH_API_KEY:-}" ]; then
+            echo "Secret BOT_HOSTING_API_KEY non impostato: salto il redeploy."
+            exit 0
+          fi
+
+          ID="${BH_DEPLOYMENT_ID:-}"
+
+          if [ -z "$ID" ]; then
+            LIST=$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer ${BH_API_KEY}" \
+              "https://bot-hosting.net/api/v1/deployments")
+
+            ID=$(echo "$LIST" | jq -r '
+              if type == "array" then .[]
+              elif has("deployments") then .deployments[]
+              elif has("items") then .items[]
+              else empty end
+              | select(.name == env.BH_DEPLOYMENT_NAME)
+              | .id' | head -n1)
+          fi
+
+          if [ -z "$ID" ] || [ "$ID" = "null" ]; then
+            echo "Deployment '${BH_DEPLOYMENT_NAME}' non trovato."
+            echo "Imposta il secret BOT_HOSTING_DEPLOYMENT_ID oppure rinomina il deployment."
+            exit 1
+          fi
+
+          echo "Redeploy del deployment ${ID}..."
+          curl --fail-with-body --silent --show-error --max-time 180 \
+            -X POST "https://bot-hosting.net/api/v1/deployments/${ID}/sync" \
+            -H "Authorization: Bearer ${BH_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+
+          echo
+          echo "Redeploy completato."

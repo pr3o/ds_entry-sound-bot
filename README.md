@@ -214,23 +214,114 @@ Un Raspberry Pi 4/5 con 2 GB è più che sufficiente; meglio collegarlo via cavo
 
 ### Opzione hosting per bot Discord (es. bot-hosting.net)
 
-Con questa versione non serve FFmpeg, quindi gli hosting tipo **bot-hosting.net**, **Sparked Host**, **PebbleHost** o **Discloud** possono andare bene. Controlla solo che:
+Con questa versione non serve FFmpeg, quindi gli hosting tipo **bot-hosting.net**, **Sparked Host**, **PebbleHost** o **Discloud** possono andare bene. Per questo bot **256 MB di RAM bastano**; per bot più pesanti servono 512 MB o più. Controlla sempre che l'host permetta **UDP in uscita** e che il runtime sia **Node.js 22.12+**.
 
-- il piano abbia almeno **512 MB di RAM** (meglio 1 GB);
-- l'host permetta **UDP in uscita**;
-- il runtime sia **Node.js 22.12+**.
+### Bot-Hosting.net — piano Free
+
+Il piano Free di Bot-Hosting è adatto a questo bot:
+
+| Risorsa | Free |
+| --- | --- |
+| RAM | 256 MB |
+| CPU | 25% di un core |
+| Storage | 512 MB |
+| Deployment | 1 |
+| GitHub | Sì |
+| Auto-restart | Sì |
+| Log e console | Sì |
+| Backup | Ogni ora, 24 h di storico |
+| Rinnovo | Manuale ogni 4 giorni |
+
+Il bot consuma circa 68–83 MB, quindi 256 MB lasciano margine sufficiente.
+
+#### Deploy da zero
+
+1. Accedi a https://bot-hosting.net con Discord.
+2. Clicca **Deploy an application** / **New deployment**.
+3. Scegli **Application** come tipo.
+4. Come sorgente scegli **GitHub**.
+5. Incolla il repository pubblico:
+   ```text
+   https://github.com/pr3o/ds_entry-sound-bot
+   ```
+6. Branch: `main`.
+7. Attiva **Pull automatically at every restart**.
+8. Runtime: **Node.js 24** (va bene anche 26).
+9. Lascia l'entry file predefinito: **`index.js`**.
+10. Lascia il comando di avvio predefinito: installa le dipendenze e avvia `index.js`.
+11. Assegna tutte le risorse del piano Free (256 MB RAM, 25% CPU, 512 MB storage).
+12. Clicca **Launch deployment**.
+
+Poi apri **Environment** e aggiungi:
+
+```text
+DISCORD_TOKEN=il_tuo_token          (segna Secret)
+DISCORD_CLIENT_ID=il_tuo_client_id
+GUILD_ID=id_del_tuo_server
+```
+
+Avvia il deployment. Nei log dovresti vedere:
+
+```text
+Registrati 1 comandi nel server ...
+Connesso come NomeBot#1234 (1 server).
+```
+
+I comandi slash vengono registrati automaticamente dall'entry point `index.js`.
+
+#### Redeploy automatico
+
+Ci sono due livelli:
+
+**1. Auto-pull al riavvio (semplice)**
+
+Con **Pull automatically at every restart** attivo, ogni riavvio scarica l'ultimo commit. Però un push da solo **non** riavvia il bot: dopo il push devi cliccare **Restart** (o usare l'API).
+
+**2. Redeploy automatico a ogni push (completo)**
+
+Il repository contiene già il workflow GitHub Actions:
+
+```text
+.github/workflows/redeploy.yml
+```
+
+Ogni push su `main` chiama l'API di Bot-Hosting e sincronizza il deployment, che scarica il nuovo commit e si riavvia.
+
+Per attivarlo:
+
+1. Nel dashboard Bot-Hosting: **Settings → Developer → API keys → New key**.
+2. Seleziona gli scope **`deployments:read`** e **`deployments:write`**.
+3. Copia la chiave `bhk_...` (viene mostrata una sola volta).
+4. Nel repository GitHub: **Settings → Secrets and variables → Actions → New repository secret**.
+5. Crea il secret:
+   ```text
+   BOT_HOSTING_API_KEY = bhk_...
+   ```
+6. Se il deployment non si chiama `entry-sound-bot`, crea anche:
+   ```text
+   BOT_HOSTING_DEPLOYMENT_NAME = nome_del_deployment
+   ```
+   Oppure imposta direttamente:
+   ```text
+   BOT_HOSTING_DEPLOYMENT_ID = dep_...
+   ```
+7. Fai un push su `main` o lancia il workflow manualmente da **Actions → Redeploy su Bot-Hosting → Run workflow**.
+
+Se il secret `BOT_HOSTING_API_KEY` non è impostato, il workflow si limita a saltare il redeploy senza far fallire la build.
+
+⚠️ Il redeploy automatico **non rinnova** il piano Free: il rinnovo ogni 4 giorni va fatto manualmente dal dashboard (Bot-Hosting rifiuta i rinnovi automatici).
+
+#### Comando di avvio personalizzato (opzionale)
+
+Il comando predefinito di Bot-Hosting installa le dipendenze e avvia `index.js`. Se vuoi ridurre ancora la RAM, puoi impostare in **Startup**:
+
+```bash
+npm install --no-fund --no-audit && exec node --optimize-for-size index.js
+```
+
+Non è obbligatorio con 256 MB.
 
 Dopo il deploy, entra in un canale vocale e prova subito `/sound test`. Se il bot si connette ma il suono non parte, il problema è quasi sempre UDP bloccato o permessi mancanti.
-
-Se usi **bot-hosting.net**:
-
-1. carica il progetto senza `node_modules`;
-2. seleziona **Node.js 24 o 26**;
-3. imposta `npm start` come comando di avvio (registra i comandi da solo);
-4. aggiungi le variabili di `.env` nelle impostazioni del deployment;
-5. avvia e prova `/sound test`.
-
-Il piano free da 256 MB è al limite ed è pensato per le prove; per un uso continuativo meglio **512 MB o 1 GB** (circa €2 al mese). Il fatto che il loro hosting dichiari FFmpeg non supportato non è più un problema: questa versione non usa FFmpeg.
 
 ### Discloud
 
@@ -310,7 +401,7 @@ Sul piano Free l'integrazione GitHub non è disponibile.
 | **Oracle Cloud Always Free** | VPS gratuito | €0 | 2 VM AMD da 1 GB oppure 2 OCPU/12 GB ARM, 200 GB. Carta richiesta, disponibilità non sempre immediata. |
 | Contabo VPS | VPS | ~€5–8/mese | Più RAM a poco prezzo; supporto e I/O nella media. |
 | DigitalOcean / Vultr / Linode | VPS | ~$5–6/mese | Semplici da usare e con buona documentazione. |
-| **bot-hosting.net** | Bot hosting | free 256 MB / piani da ~€2/mese | Free adatto alle prove; per produzione meglio 512 MB–1 GB. Verifica UDP con `/sound test`. |
+| **bot-hosting.net** | Bot hosting | free 256 MB / piani da ~€2/mese | **Adatto a questo bot**: 256 MB bastano. GitHub, log, auto-restart inclusi; rinnovo ogni 4 giorni. |
 | Sparked Host | Bot hosting | da $1/mese (512 MB) | Economico; verifica UDP vocale. |
 | PebbleHost | Bot hosting | da $3/mese (1 GB) | Backup inclusi; verifica UDP. |
 | Discloud | Bot hosting | free 100 MB / da €2/mese (1 GB) | Il free è al limite ma provabile con la config ottimizzata; Gold/Platinum più sicuri. |
