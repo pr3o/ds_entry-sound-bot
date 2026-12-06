@@ -12,6 +12,7 @@ module.exports = {
     {
       name: 'entry-sound-bot',
       script: 'src/start.js',
+      node_args: '--optimize-for-size',
       cwd: __dirname,
       autorestart: true,
       restart_delay: 5000,

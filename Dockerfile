@@ -7,4 +7,4 @@ RUN npm ci --omit=dev
 
 COPY . .
 
-CMD ["node", "src/start.js"]
+CMD ["node", "--optimize-for-size", "src/start.js"]

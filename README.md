@@ -155,7 +155,7 @@ Dockerfile            immagine del bot
 
 Il bot deve girare su una macchina sempre accesa e connessa. Il PC di casa va bene solo se non va mai in sospensione; la soluzione più stabile è una VPS.
 
-Questa versione **non usa FFmpeg né Opus**, quindi è molto più leggera: bastano 256–512 MB di RAM, e anche gli hosting economici per bot possono andare bene, purché consentano **UDP in uscita**.
+Questa versione **non usa FFmpeg né Opus**, quindi è molto più leggera: a riposo consuma circa **68 MB**. Con 256–512 MB di RAM si sta tranquilli; il piano Free di Discloud (100 MB) è al limite ma provabile, purché l'host consenta **UDP in uscita**.
 
 ### Opzione consigliata: VPS Linux con Docker
 
@@ -240,9 +240,18 @@ Piani utili:
 
 | Piano | RAM | Prezzo indicativo | Note |
 | --- | --- | --- | --- |
-| Free | 100 MB | €0 | Troppo stretto per questo bot, niente console/GitHub/auto-restart. |
-| Gold | 1 GB | ~€2/mese | Sufficiente; senza auto-restart automatico. |
-| Platinum | 2 GB | ~€3/mese | Consigliato: include `AUTORESTART`. |
+| Free | 100 MB | €0 | Al limite ma provabile con la configurazione ottimizzata. Niente console, GitHub o auto-restart. |
+| Gold | 1 GB | ~€2/mese | Molto più sicuro; senza auto-restart automatico. |
+| Platinum | 2 GB | ~€3/mese | Consigliato: permette `AUTORESTART=true`. |
+
+Il progetto è ottimizzato per il piano Free:
+
+- `--optimize-for-size` all'avvio;
+- cache di discord.js ridotte al minimo;
+- nessun FFmpeg/Opus;
+- crittografia vocale con `@noble/ciphers` (niente WASM pesante).
+
+Il consumo misurato a riposo è di circa **68 MB**: restano circa 30 MB per la connessione vocale. Può bastare per un server piccolo, ma è **al limite**. Se il bot va offline senza errori, quasi certamente ha superato i 100 MB.
 
 `discloud.config` già presente:
 
@@ -250,37 +259,48 @@ Piani utili:
 NAME=entry-sound-bot
 TYPE=bot
 MAIN=index.js
-RAM=512
+RAM=100
 VERSION=latest
-START=node index.js
+START=node --optimize-for-size index.js
 ```
 
-#### Deploy da GitHub (consigliato)
+Per un piano Gold/Platinum puoi aumentare `RAM` a `512` o `1024`.
 
-1. Nel dashboard Discloud: **Settings → GitHub integration** → autorizza GitHub e seleziona il repository `pr3o/ds_entry-sound-bot`.
-2. **Applications → + Upload → GitHub**.
-3. Scegli repository `pr3o/ds_entry-sound-bot` e branch `main`.
+#### Deploy da ZIP (unico metodo sul piano Free)
+
+1. Usa il file già pronto:
+   ```text
+   E:\Documenti\leo_personal\entry-sound-bot-discloud.zip
+   ```
+2. Nel dashboard: **Applications → + Upload → Upload ZIP**.
+3. Carica lo ZIP.
 4. Inserisci le variabili `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `GUILD_ID`.
-5. Clicca **Continue**: Discloud legge `discloud.config`, installa le dipendenze e avvia `node index.js`.
-6. I push successivi su `main` causano un redeploy automatico.
+5. Conferma e avvia.
 
-#### Deploy da ZIP
+Lo ZIP ha i file **alla radice**: non decomprimerlo e non caricare la cartella intera.
 
-1. Crea uno ZIP con i file **alla radice** (non la cartella che li contiene).
-2. **Applications → + Upload → Upload ZIP**.
-3. Inserisci le variabili richieste e carica.
-4. Il bot parte automaticamente.
+In alternativa, dal server Discord di Discloud puoi usare `/upconfig` e inviare lo stesso ZIP.
 
-Il file `.discloudignore` esclude già `node_modules`, `.git`, `.env`, `data` e `package-lock.json`.
+#### Deploy da GitHub (solo piani a pagamento)
 
-#### Note su Discloud
+1. **Settings → GitHub integration** → autorizza GitHub e seleziona `pr3o/ds_entry-sound-bot`.
+2. **Applications → + Upload → GitHub**.
+3. Scegli repository e branch `main`.
+4. Inserisci le variabili richieste.
+5. Discloud legge `discloud.config`, installa le dipendenze e avvia `node --optimize-for-size index.js`.
 
-- Le variabili vanno messe nel dashboard (App → Variables), non in un `.env` committato.
+Sul piano Free l'integrazione GitHub non è disponibile.
+
+#### Note su Discloud Free
+
+- Nessuna console e nessun file manager: se il bot non parte, non hai log dettagliati.
+- Nessun auto-restart: se il processo muore, resta offline.
+- L'app viene eliminata dopo 30 giorni offline.
+- Le variabili vanno messe nel dashboard (App → Variables) o durante l'upload, non in un `.env` committato.
 - I comandi slash vengono registrati automaticamente al primo avvio.
-- Controlla i log: se il processo viene terminato senza errori, probabilmente la RAM è troppo bassa.
-- Con il piano Free non hai console né file manager: per diagnosticare problemi serve almeno Gold.
 - Fai un backup di `data/db.json` prima di un aggiornamento importante.
-- Discloud ospita anche Lavalink e bot musicali, quindi l'UDP vocale dovrebbe essere permesso; verifica comunque con `/sound test`.
+- Discloud ospita anche Lavalink e bot musicali, quindi l'UDP vocale dovrebbe essere permesso; verifica con `/sound test`.
+- Se il bot va offline subito o dopo poco, passa a Gold/Platinum (o a una VPS). Con 100 MB non c'è margine per crescere.
 
 ### Provider consigliati (prezzi indicativi, dicembre 2026)
 
@@ -293,7 +313,7 @@ Il file `.discloudignore` esclude già `node_modules`, `.git`, `.env`, `data` e 
 | **bot-hosting.net** | Bot hosting | free 256 MB / piani da ~€2/mese | Free adatto alle prove; per produzione meglio 512 MB–1 GB. Verifica UDP con `/sound test`. |
 | Sparked Host | Bot hosting | da $1/mese (512 MB) | Economico; verifica UDP vocale. |
 | PebbleHost | Bot hosting | da $3/mese (1 GB) | Backup inclusi; verifica UDP. |
-| Discloud | Bot hosting | free 100 MB / da €2/mese (1 GB) | Il free è troppo stretto; il piano 1 GB va testato. |
+| Discloud | Bot hosting | free 100 MB / da €2/mese (1 GB) | Il free è al limite ma provabile con la config ottimizzata; Gold/Platinum più sicuri. |
 | Railway | PaaS | da $5/mese | Volumi persistenti; ci sono segnalazioni di problemi con l'UDP vocale. |
 | Fly.io | PaaS | ~$2–5/mese | VM e volumi; disattiva l'autostop. |
 | Render | PaaS | da $7/mese | Background worker + disco persistente; verifica UDP. |

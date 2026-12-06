@@ -7,6 +7,7 @@ import {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  Options,
 } from 'discord.js';
 import { AudioRegistry } from './audio.js';
 import { handleInteraction, UserError } from './commands.js';
@@ -24,8 +25,26 @@ await mkdir(config.dataDir, { recursive: true });
 const store = new Store(path.join(config.dataDir, 'db.json'));
 await store.load();
 
-const client = new Client({
+let client;
+client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
+  // Cache ridotte al minimo: il bot ha bisogno solo di server, canali e stati vocali.
+  makeCache: Options.cacheWithLimits({
+    ...Options.DefaultMakeCacheSettings,
+    MessageManager: 0,
+    PresenceManager: 0,
+    ReactionManager: 0,
+    ReactionUserManager: 0,
+    GuildStickerManager: 0,
+    GuildScheduledEventManager: 0,
+    GuildInviteManager: 0,
+    GuildBanManager: 0,
+    GuildMemberManager: {
+      maxSize: 25,
+      keepOverLimit: (member) => member.id === client?.user?.id,
+    },
+    UserManager: 50,
+  }),
 });
 
 const registry = new AudioRegistry({
